@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FinVisor - Your Financial HQ</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        /* --- Custom UI Tweaks --- */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+
+        .chat-bg {
+            background-color: #f1f5f9;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .hidden-view { display: none !important; }
+
+        /* Typing Indicator */
+        .typing-dot {
+            width: 6px; height: 6px; background: #64748b; border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        
+        /* Toast Notification */
+        #toast-container {
+            position: fixed; top: 20px; right: 20px; z-index: 100;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .toast {
+            background: white; border-left: 4px solid #2563eb;
+            padding: 16px; border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            animation: slideInRight 0.3s ease-out;
+            min-width: 300px; display: flex; align-items: center; justify-content: space-between;
+        }
+        @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        /* Chat Markdown Styles */
+        .prose ul { list-style-type: disc; padding-left: 1.25rem; margin-top: 0.5rem; margin-bottom: 0.5rem; }
+        .prose ol { list-style-type: decimal; padding-left: 1.25rem; margin-top: 0.5rem; margin-bottom: 0.5rem; }
+        .prose li { margin-bottom: 0.25rem; }
+        .prose p { margin-bottom: 0.75rem; }
+        .prose p:last-child { margin-bottom: 0; }
+        .prose strong { font-weight: 700; color: inherit; }
+        .prose h1, .prose h2, .prose h3 { font-weight: 700; margin-top: 1rem; margin-bottom: 0.5rem; font-size: 1.1em; line-height: 1.3; }
+        .prose a { color: #2563eb; text-decoration: underline; }
+        .prose code { background: rgba(0,0,0,0.06); padding: 0.1rem 0.3rem; rounded: 0.25rem; font-family: monospace; font-size: 0.9em; }
+
+        /* Mobile specific adjustments */
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen w-full overflow-x-hidden selection:bg-blue-100 selection:text-blue-900">
+
+    <div id="toast-container"></div>
+
+    <div id="view-landing" class="view-section min-h-screen flex flex-col relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-400/20 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+        <div class="absolute bottom-0 left-0 w-[500px] h-[500px] bg-indigo-400/20 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/2 pointer-events-none"></div>
+
+        <nav class="flex justify-between items-center p-6 container mx-auto relative z-10">
+            <div class="flex items-center gap-2 text-blue-600 font-extrabold text-2xl tracking-tight">
+                <div class="bg-blue-600 text-white p-1.5 rounded-lg">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <span>FinVisor</span>
+            </div>
+            <div class="hidden md:flex gap-8 font-semibold text-slate-500 text-sm">
+                <a href="#" class="hover:text-blue-600 transition">Services</a>
+                <a href="#" class="hover:text-blue-600 transition">Experts</a>
+                <a href="#" class="hover:text-blue-600 transition">Pricing</a>
+            </div>
+            <button onclick="navigateTo('auth')" class="bg-slate-900 text-white px-6 py-2.5 rounded-full font-semibold hover:bg-slate-800 transition shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 text-sm">
+                Login / Sign Up
+            </button>
+        </nav>
+
+        <div class="flex-1 container mx-auto px-6 flex flex-col md:flex-row items-center justify-center relative z-10 py-10 md:py-0">
+            <div class="md:w-1/2 space-y-8 fade-in text-center md:text-left">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold uppercase tracking-wide border border-blue-100">
+                    <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+                    v2.0 Now Live
+                </div>
+                <h1 class="text-5xl md:text-7xl font-extrabold leading-[1.1] tracking-tight">
+                    Master Your <br/>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+                        Financial Future
+                    </span>
+                </h1>
+                <p class="text-lg md:text-xl text-slate-500 max-w-lg mx-auto md:mx-0 leading-relaxed">
+                    Instant access to top financial experts, smart tax tools, and real-time market insights. All in one place.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
+                    <button onclick="navigateTo('auth')" class="flex items-center justify-center gap-2 bg-blue-600 text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-blue-700 transition shadow-xl shadow-blue-200">
+                        Get Started <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    </button>
+                    <button class="px-8 py-4 rounded-full font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition shadow-sm">
+                        View Demo
+                    </button>
+                </div>
+                <div class="pt-8 flex items-center justify-center md:justify-start gap-8 opacity-70 grayscale hover:grayscale-0 transition duration-500">
+                   <span class="font-bold text-slate-400 text-xl">Forbes</span>
+                   <span class="font-bold text-slate-400 text-xl">TechCrunch</span>
+                   <span class="font-bold text-slate-400 text-xl">Bloomberg</span>
+                </div>
+            </div>
+            
+            <div class="md:w-1/2 mt-12 md:mt-0 relative hidden md:block">
+                <div class="relative bg-white p-6 rounded-3xl shadow-2xl border border-slate-100 max-w-md mx-auto transform rotate-2 hover:rotate-0 transition duration-500">
+                    <div class="flex justify-between items-center mb-6">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">JD</div>
+                            <div>
+                                <h3 class="font-bold text-slate-800">John Doe</h3>
+                                <p class="text-xs text-slate-500">Premium Member</p>
+                            </div>
+                        </div>
+                        <i data-lucide="bell" class="text-slate-400 w-5 h-5"></i>
+                    </div>
+                    
+                    <div class="bg-slate-50 rounded-2xl p-4 mb-4 border border-slate-100">
+                        <div class="text-xs text-slate-500 uppercase font-bold mb-1">Total Portfolio</div>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-bold text-slate-900">₹14,50,230</span>
+                            <span class="text-green-600 text-sm font-bold flex items-center bg-green-100 px-1.5 py-0.5 rounded">
+                                +12.5% <i data-lucide="trending-up" class="w-3 h-3 ml-1"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-3 p-3 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+                            <div class="w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center text-yellow-600 font-bold text-xs">Au</div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm">Gold (10g)</h4>
+                                <p class="text-[10px] text-slate-500">24K Pure</p>
+                            </div>
+                            <div class="text-right">
+                                <h4 class="font-bold text-sm">₹78,500</h4>
+                                <p class="text-[10px] text-green-500">+1.2%</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 hover:bg-slate-50 rounded-xl transition cursor-pointer">
+                            <div class="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold text-xs">Ag</div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm">Silver (1kg)</h4>
+                                <p class="text-[10px] text-slate-500">Industrial</p>
+                            </div>
+                            <div class="text-right">
+                                <h4 class="font-bold text-sm">₹92,100</h4>
+                                <p class="text-[10px] text-red-500">-0.5%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-auth" class="view-section hidden-view min-h-screen bg-white flex items-center justify-center p-4 relative">
+        <button onclick="navigateTo('landing')" class="absolute top-6 left-6 p-2 rounded-full hover:bg-slate-100 transition">
+            <i data-lucide="arrow-left" class="text-slate-600"></i>
+        </button>
+        
+        <div class="w-full max-w-md slide-up">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 text-white mb-6 shadow-lg shadow-blue-200">
+                    <i data-lucide="activity" class="w-8 h-8"></i>
+                </div>
+                <h2 class="text-3xl font-extrabold text-slate-900" id="auth-title">Welcome Back</h2>
+                <p class="text-slate-500 mt-2" id="auth-subtitle">Sign in to access your portfolio</p>
+            </div>
+
+            <form id="auth-form" class="space-y-5" onsubmit="handleAuth(event)">
+                <div id="name-field" class="hidden-view space-y-1">
+                    <label class="block text-sm font-bold text-slate-700">Full Name</label>
+                    <input type="text" id="input-name" class="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition font-medium" placeholder="John Doe" />
+                </div>
+                
+                <div class="space-y-1">
+                    <label class="block text-sm font-bold text-slate-700">Email Address</label>
+                    <input type="email" id="input-email" class="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition font-medium" placeholder="john@example.com" required />
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-sm font-bold text-slate-700">Password</label>
+                    <input type="password" id="input-password" class="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition font-medium" placeholder="••••••••" required />
+                </div>
+
+                <button type="submit" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-slate-800 transition shadow-lg text-base">
+                    <span id="auth-btn-text">Sign In</span>
+                </button>
+            </form>
+
+            <div class="mt-8 text-center">
+                <button onclick="toggleAuthMode()" class="text-slate-500 text-sm font-medium hover:text-blue-600 transition" id="auth-toggle-text">
+                    Don't have an account? <span class="text-blue-600 font-bold">Sign Up</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-home" class="view-section hidden-view min-h-screen bg-slate-50 pb-24 md:pb-10">
+        <header class="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-slate-200/60">
+            <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center gap-2 text-blue-600 font-extrabold text-xl">
+                    <div class="bg-blue-600 text-white p-1 rounded">
+                        <i data-lucide="activity" class="w-4 h-4"></i>
+                    </div>
+                    <span class="hidden md:inline">FinVisor</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:block text-right mr-2">
+                        <div class="text-xs text-slate-500 font-medium">Wallet Balance</div>
+                        <div class="text-sm font-bold text-slate-800" id="header-balance">₹0.00</div>
+                    </div>
+                    <button onclick="navigateTo('profile')" class="flex items-center gap-2 hover:bg-slate-100 p-1 pr-3 rounded-full transition border border-transparent hover:border-slate-200">
+                        <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full text-white flex items-center justify-center text-xs font-bold shadow-md ring-2 ring-white" id="header-avatar">JD</div>
+                        <span class="text-sm font-bold text-slate-700 hidden md:inline" id="header-name">John</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="container mx-auto px-4 py-6 space-y-8 fade-in">
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 relative overflow-hidden bg-slate-900 rounded-3xl p-8 text-white shadow-xl shadow-slate-200">
+                    <div class="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full -mr-16 -mt-16 blur-[80px] opacity-40"></div>
+                    <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between h-full gap-4">
+                        <div>
+                            <div class="inline-flex items-center gap-2 bg-white/10 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 backdrop-blur-md border border-white/10">
+                                <i data-lucide="sparkles" class="w-3 h-3 text-yellow-400"></i> AI Assistant
+                            </div>
+                            <h2 class="text-3xl font-bold mb-2">Ask FinBot Anything</h2>
+                            <p class="text-slate-300 text-sm max-w-sm leading-relaxed">Instantly analyze your portfolio, get tax saving tips, or plan your next investment.</p>
+                        </div>
+                        <button onclick="openChat('ai')" class="bg-white text-slate-900 px-6 py-3 rounded-xl font-bold hover:bg-blue-50 transition shadow-lg w-full md:w-auto flex items-center justify-center gap-2">
+                            Chat Now <i data-lucide="message-square" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wide">Net Worth</div>
+                            <div class="text-2xl font-bold text-slate-900 mt-1" id="dash-net-worth">₹0</div>
+                        </div>
+                        <div class="p-2 bg-green-50 text-green-600 rounded-lg">
+                            <i data-lucide="trending-up" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="h-32 w-full">
+                        <canvas id="portfolioChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="flex justify-between items-end mb-4">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="bar-chart-2" class="w-5 h-5 text-amber-500 fill-amber-500"></i> 
+                        Live Market Rates
+                    </h2>
+                    <span class="text-xs text-slate-400 font-mono flex items-center gap-1 bg-white px-2 py-1 rounded border border-slate-100">
+                        <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> Spot Rates
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center relative overflow-hidden">
+                        <div class="absolute right-0 top-0 w-24 h-24 bg-yellow-100 rounded-full -mr-8 -mt-8 opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center gap-2 mb-2">
+                                <div class="w-8 h-8 rounded-full bg-yellow-100 flex items-center justify-center text-yellow-700 font-bold text-xs">Au</div>
+                                <span class="text-xs font-bold text-slate-500">GOLD (10g)</span>
+                            </div>
+                            <div class="text-2xl font-extrabold text-slate-900" id="rate-gold">₹78,450</div>
+                            <div class="text-xs font-bold text-green-600 mt-1" id="trend-gold">▲ +120.00</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center relative overflow-hidden">
+                        <div class="absolute right-0 top-0 w-24 h-24 bg-slate-100 rounded-full -mr-8 -mt-8 opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center gap-2 mb-2">
+                                <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-xs">Ag</div>
+                                <span class="text-xs font-bold text-slate-500">SILVER (1kg)</span>
+                            </div>
+                            <div class="text-2xl font-extrabold text-slate-900" id="rate-silver">₹92,100</div>
+                            <div class="text-xs font-bold text-red-500 mt-1" id="trend-silver">▼ -45.00</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center relative overflow-hidden">
+                        <div class="absolute right-0 top-0 w-24 h-24 bg-blue-100 rounded-full -mr-8 -mt-8 opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center gap-2 mb-2">
+                                <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs">SX</div>
+                                <span class="text-xs font-bold text-slate-500">BSE SENSEX</span>
+                            </div>
+                            <div class="text-2xl font-extrabold text-slate-900" id="rate-sensex">80,234.50</div>
+                            <div class="text-xs font-bold text-green-600 mt-1" id="trend-sensex">▲ +350.20</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><i data-lucide="calculator"></i></div>
+                        <div>
+                            <h3 class="font-bold text-slate-900">Tax Estimator</h3>
+                            <p class="text-xs text-slate-500">New Regime FY 24-25</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mb-4">
+                        <input type="number" id="tax-input" placeholder="Annual Income (₹)" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500 transition font-medium">
+                        <button onclick="calculateTax()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-xl text-sm font-bold transition shadow-md shadow-indigo-200">Calculate</button>
+                    </div>
+                    <div id="tax-result" class="bg-indigo-50 rounded-xl p-4 border border-indigo-100 flex justify-between items-center hidden fade-in">
+                        <span class="text-indigo-900 text-sm font-semibold">Tax Payable:</span>
+                        <span class="text-xl font-extrabold text-indigo-700" id="tax-amount">₹0</span>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-green-600"><i data-lucide="pie-chart"></i></div>
+                        <div>
+                            <h3 class="font-bold text-slate-900">SIP Calculator</h3>
+                            <p class="text-xs text-slate-500">Wealth Projector</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col md:flex-row gap-6">
+                        <div class="flex-1 space-y-4">
+                            <div>
+                                <label class="text-[10px] uppercase font-bold text-slate-400">Monthly (₹)</label>
+                                <input type="number" id="sip-amount" value="5000" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500 font-semibold">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="text-[10px] uppercase font-bold text-slate-400">Years</label>
+                                    <input type="number" id="sip-years" value="10" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500 font-semibold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] uppercase font-bold text-slate-400">Return %</label>
+                                    <input type="number" id="sip-rate" value="12" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500 font-semibold">
+                                </div>
+                            </div>
+                            <button onclick="calculateSIP()" class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl text-sm font-bold transition shadow-lg shadow-green-100">Visualize Returns</button>
+                        </div>
+                        <div class="w-full md:w-32 h-32 flex items-center justify-center relative">
+                            <canvas id="sipChart"></canvas>
+                        </div>
+                    </div>
+                     <div id="sip-text-result" class="mt-4 flex justify-between text-sm font-bold border-t pt-2 hidden fade-in">
+                        <div class="text-slate-500">Total: <span class="text-slate-900" id="sip-total">0</span></div>
+                        <div class="text-green-600">Gain: <span id="sip-gain">0</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                 <div class="flex justify-between items-end mb-4">
+                    <h2 class="text-lg font-bold text-slate-800">Teaching Experts</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5" id="advisor-grid"></div>
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold text-slate-800">Latest Market Updates</h3>
+                    <div id="news-loader" class="text-xs text-blue-600 font-bold animate-pulse hidden">Syncing...</div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="news-grid">
+                    <div class="bg-white h-24 rounded-xl animate-pulse"></div>
+                    <div class="bg-white h-24 rounded-xl animate-pulse"></div>
+                    <div class="bg-white h-24 rounded-xl animate-pulse"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-6 py-3 flex justify-between items-center z-40 pb-safe shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+            <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center gap-1 text-blue-600">
+                <i data-lucide="home" class="w-6 h-6"></i>
+                <span class="text-[10px] font-bold">Home</span>
+            </button>
+             <button onclick="openChat('ai')" class="flex flex-col items-center gap-1 text-slate-400 hover:text-blue-600 transition">
+                <i data-lucide="message-square" class="w-6 h-6"></i>
+                <span class="text-[10px] font-bold">Chat AI</span>
+            </button>
+            <button onclick="navigateTo('profile')" class="flex flex-col items-center gap-1 text-slate-400 hover:text-blue-600 transition">
+                <i data-lucide="user" class="w-6 h-6"></i>
+                <span class="text-[10px] font-bold">Profile</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="view-chat" class="view-section hidden-view fixed inset-0 z-50 bg-slate-100 flex flex-col h-full w-full">
+        <div class="bg-white px-4 py-3 flex items-center shadow-sm border-b border-slate-200 sticky top-0 z-10 shrink-0">
+            <button onclick="navigateTo('home')" class="mr-2 p-2 hover:bg-slate-100 rounded-full text-slate-600 transition">
+                <i data-lucide="arrow-left" class="w-6 h-6"></i>
+            </button>
+            <div class="relative">
+                <img id="chat-advisor-img" src="" alt="Profile" class="w-10 h-10 rounded-full bg-slate-200 object-cover border border-slate-100" />
+                <span class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
+            </div>
+            <div class="flex-1 ml-3">
+                <h3 class="font-bold text-slate-800 text-base leading-tight" id="chat-advisor-name">Advisor</h3>
+                <p class="text-xs text-blue-600 font-bold" id="chat-advisor-status">Online</p>
+            </div>
+            <div class="flex gap-1 text-slate-400">
+                <button onclick="toggleBookingModal(true)" class="p-2.5 hover:bg-blue-50 hover:text-blue-600 rounded-full transition" id="book-btn">
+                    <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                </button>
+                <button onclick="startFakeCall()" class="p-2.5 hover:bg-green-50 hover:text-green-600 rounded-full transition">
+                    <i data-lucide="phone" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4 chat-bg scroll-smooth" id="chat-messages">
+            </div>
+
+        <div class="bg-white p-3 md:p-4 border-t border-slate-200 shrink-0 pb-safe">
+            <div class="flex items-end gap-2 bg-slate-50 p-1.5 rounded-3xl border border-slate-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition">
+                <button class="p-2.5 text-slate-400 hover:text-blue-600 transition"><i data-lucide="paperclip" class="w-5 h-5"></i></button>
+                <input id="chat-input" onkeydown="handleChatInput(event)" type="text" placeholder="Type a message..." class="flex-1 bg-transparent border-none outline-none text-slate-700 text-sm py-2.5 max-h-32">
+                <button onclick="sendMessage()" class="bg-blue-600 text-white p-2.5 rounded-full hover:bg-blue-700 transition shadow-md flex items-center justify-center">
+                    <i data-lucide="send" class="w-4 h-4 ml-0.5"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="booking-modal" class="hidden-view absolute inset-0 bg-black/60 z-50 flex items-end md:items-center justify-center p-4 backdrop-blur-sm">
+            <div class="bg-white w-full max-w-sm rounded-t-3xl md:rounded-3xl p-6 slide-up shadow-2xl">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="font-bold text-xl text-slate-900">Book Session</h3>
+                        <p class="text-xs text-slate-500">Video Consultation</p>
+                    </div>
+                    <button onclick="toggleBookingModal(false)" class="bg-slate-100 p-2 rounded-full hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div class="space-y-5">
+                    <div>
+                        <label class="text-xs font-bold text-slate-500 uppercase block mb-3">Select Date</label>
+                        <div class="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                            <button class="flex-shrink-0 w-14 h-20 rounded-2xl border-2 border-blue-600 bg-blue-600 text-white flex flex-col items-center justify-center shadow-lg shadow-blue-200">
+                                <span class="text-xs font-medium opacity-80">Mon</span><span class="font-bold text-xl">12</span>
+                            </button>
+                            <button class="flex-shrink-0 w-14 h-20 rounded-2xl border border-slate-200 bg-white text-slate-600 flex flex-col items-center justify-center hover:border-blue-300">
+                                <span class="text-xs font-medium opacity-60">Tue</span><span class="font-bold text-xl">13</span>
+                            </button>
+                            <button class="flex-shrink-0 w-14 h-20 rounded-2xl border border-slate-200 bg-white text-slate-600 flex flex-col items-center justify-center hover:border-blue-300">
+                                <span class="text-xs font-medium opacity-60">Wed</span><span class="font-bold text-xl">14</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-500 uppercase block mb-3">Select Time</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <button class="py-2.5 text-sm font-semibold rounded-xl border border-slate-200 hover:border-blue-500 hover:text-blue-600">10:00 AM</button>
+                            <button class="py-2.5 text-sm font-semibold rounded-xl border-2 border-blue-100 bg-blue-50 text-blue-700">12:00 PM</button>
+                            <button class="py-2.5 text-sm font-semibold rounded-xl border border-slate-200 hover:border-blue-500 hover:text-blue-600">04:00 PM</button>
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                         <div class="flex justify-between items-center mb-4 px-1">
+                            <span class="text-sm font-bold text-slate-600">Total</span>
+                            <span class="text-lg font-extrabold text-slate-900" id="booking-price">₹500</span>
+                        </div>
+                        <button onclick="confirmBooking()" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-slate-800 transition shadow-lg flex items-center justify-center gap-2">
+                            Confirm & Pay <i data-lucide="check-circle" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="call-overlay" class="hidden-view absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-white z-50">
+            <div class="relative mb-8">
+                <div class="absolute inset-0 bg-blue-500 rounded-full blur-[60px] opacity-40 animate-pulse"></div>
+                <div class="absolute inset-0 border-2 border-blue-500/30 rounded-full animate-ping"></div>
+                <img id="call-img" src="" class="relative w-36 h-36 rounded-full border-4 border-slate-800 object-cover shadow-2xl" />
+            </div>
+            <h2 class="text-3xl font-bold mb-2 tracking-tight" id="call-name">Advisor</h2>
+            <p class="text-blue-300 font-medium mb-16 animate-pulse">Connecting secure line...</p>
+            <div class="flex gap-12 items-center">
+                 <button class="bg-slate-800 p-4 rounded-full text-slate-400 hover:bg-slate-700 transition">
+                    <i data-lucide="mic-off" class="w-6 h-6"></i>
+                </button>
+                <button onclick="endFakeCall()" class="bg-red-500 p-6 rounded-full shadow-lg hover:bg-red-600 transform hover:scale-110 transition shadow-red-500/50">
+                    <i data-lucide="phone-off" class="w-10 h-10 fill-white"></i>
+                </button>
+                 <button class="bg-slate-800 p-4 rounded-full text-slate-400 hover:bg-slate-700 transition">
+                    <i data-lucide="video-off" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-profile" class="view-section hidden-view min-h-screen bg-slate-50">
+        <div class="bg-white shadow-sm sticky top-0 z-10">
+            <div class="container mx-auto px-4 py-4 flex items-center gap-4">
+                <button onclick="navigateTo('home')" class="p-2 hover:bg-slate-100 rounded-full transition"><i data-lucide="arrow-left"></i></button>
+                <h1 class="text-lg font-bold">My Account</h1>
+            </div>
+        </div>
+
+        <div class="container mx-auto px-4 py-8 max-w-2xl fade-in space-y-6">
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 flex items-center gap-6">
+                <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white text-2xl font-bold border-4 border-slate-50 shadow-lg" id="profile-avatar">JD</div>
+                <div class="flex-1">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900" id="profile-name">John Doe</h2>
+                            <p class="text-slate-500 text-sm" id="profile-email">john@example.com</p>
+                        </div>
+                        <button onclick="enableEditProfile()" class="text-blue-600 text-sm font-bold hover:bg-blue-50 px-3 py-1 rounded-lg transition">Edit</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="edit-profile-form" class="hidden-view bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+                <h3 class="font-bold text-slate-900">Update Details</h3>
+                <input id="edit-name" type="text" class="w-full p-3 bg-slate-50 rounded-xl border border-slate-200 text-sm font-medium" placeholder="Full Name">
+                <input id="edit-email" type="email" class="w-full p-3 bg-slate-50 rounded-xl border border-slate-200 text-sm font-medium" placeholder="Email">
+                <div class="flex gap-2">
+                    <button onclick="saveProfile()" class="flex-1 bg-blue-600 text-white py-2 rounded-xl font-bold text-sm">Save Changes</button>
+                    <button onclick="document.getElementById('edit-profile-form').classList.add('hidden-view')" class="px-4 py-2 text-slate-500 font-bold text-sm hover:bg-slate-100 rounded-xl">Cancel</button>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 text-white p-6 rounded-3xl shadow-xl shadow-slate-300 relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-16 -mt-16 blur-3xl"></div>
+                <div class="relative z-10">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <div class="text-slate-400 text-xs font-bold uppercase tracking-wide mb-1">Total Balance</div>
+                            <div class="text-3xl font-extrabold" id="profile-balance">₹0.00</div>
+                        </div>
+                        <button onclick="addMoney()" class="bg-white/10 hover:bg-white/20 border border-white/10 px-4 py-2 rounded-xl text-sm font-bold backdrop-blur-sm transition flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Add Money
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 border-t border-white/10 pt-4">
+                        <div class="text-center">
+                            <div class="text-xs text-slate-400">Consults</div>
+                            <div class="font-bold text-lg" id="profile-stats-consults">0</div>
+                        </div>
+                         <div class="text-center border-l border-white/10">
+                            <div class="text-xs text-slate-400">Saved</div>
+                            <div class="font-bold text-lg text-green-400">₹12k</div>
+                        </div>
+                        <div class="text-center border-l border-white/10">
+                            <div class="text-xs text-slate-400">Points</div>
+                            <div class="font-bold text-lg text-amber-400">450</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-slate-400"></i> Transaction History
+                </h3>
+                <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden" id="history-list">
+                    </div>
+            </div>
+            
+            <button onclick="logout()" class="w-full border-2 border-red-50 text-red-600 py-3 rounded-2xl font-bold hover:bg-red-50 hover:border-red-100 flex items-center justify-center gap-2 transition">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+            </button>
+            <div class="h-8"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIG & DATA ---
+        const STORE_KEY = 'finvisor_app_data_v4'; // Bumped version for updates
+        
+        const DEFAULT_DATA = {
+            user: null, // { name, email, balance }
+            history: [
+                { id: 1, entity: "Starbucks Coffee", app: "GPay", date: "Today, 10:30 AM", type: "debit", amount: 350, icon: "coffee" },
+                { id: 2, entity: "Salary Credited", app: "HDFC Bank", date: "Yesterday, 6:00 PM", type: "credit", amount: 45000, icon: "briefcase" },
+                { id: 3, entity: "Uber Ride", app: "Paytm", date: "Yesterday, 9:15 AM", type: "debit", amount: 180, icon: "car" },
+                { id: 4, entity: "Zomato Order", app: "PhonePe", date: "24 Nov, 8:45 PM", type: "debit", amount: 420, icon: "utensils" },
+                { id: 5, entity: "Amit (Friend)", app: "GPay", date: "24 Nov, 2:00 PM", type: "credit", amount: 500, icon: "user" },
+                { id: 6, entity: "Jio Fiber Bill", app: "Amazon Pay", date: "22 Nov, 11:00 AM", type: "debit", amount: 999, icon: "wifi" },
+                { id: 7, entity: "Cashback Reward", app: "Cred", date: "20 Nov, 5:30 PM", type: "credit", amount: 15, icon: "gift" },
+                { id: 8, entity: "House Rent", app: "Bank Transfer", date: "01 Nov, 10:00 AM", type: "debit", amount: 12500, icon: "home" }
+            ],
+            theme: 'light'
+        };
+
+        // Updated "Teaching Experts" List
+        const ADVISORS = [
+            { id: 1, name: "Dr. Rajesh Kumar", specialty: "Taxation Coach", price: 500, rating: 4.9, online: true, img: "https://images.unsplash.com/photo-1556157382-97eda2d62296?auto=format&fit=crop&w=200&q=80" },
+            { id: 2, name: "Priya Sharma", specialty: "Trading Mentor", price: 750, rating: 4.8, online: true, img: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80" },
+            { id: 3, name: "Amit Patel", specialty: "Wealth Tutor", price: 600, rating: 4.7, online: false, img: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80" },
+            { id: 4, name: "Vikram Singh", specialty: "Crypto Educator", price: 800, rating: 4.9, online: true, img: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80" },
+            { id: 5, name: "Sneha Gupta", specialty: "Insurance Guide", price: 400, rating: 4.6, online: true, img: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=200&q=80" },
+            { id: 6, name: "Rohan Das", specialty: "Credit Counselor", price: 300, rating: 4.5, online: false, img: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=200&q=80" },
+            { id: 7, name: "Meera Iyer", specialty: "Property Coach", price: 1000, rating: 5.0, online: true, img: "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?auto=format&fit=crop&w=200&q=80" },
+            { id: 8, name: "Karan Malhotra", specialty: "Forex Trainer", price: 900, rating: 4.8, online: false, img: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80" }
+        ];
+
+        // --- APP STATE MANAGER ---
+        const App = {
+            data: { ...DEFAULT_DATA },
+
+            init() {
+                const stored = localStorage.getItem(STORE_KEY);
+                if (stored) this.data = JSON.parse(stored);
+                
+                // Initialize Charts (Wait for DOM)
+                setTimeout(() => this.initCharts(), 500);
+                
+                // Routing
+                if (this.data.user) {
+                    this.renderUser();
+                    navigateTo('home');
+                } else {
+                    navigateTo('landing');
+                }
+
+                this.renderAdvisors();
+                this.renderHistory();
+                this.fetchNews();
+                this.initLiveRates(); // Changed from initCrypto to initLiveRates
+                lucide.createIcons();
+            },
+
+            save() {
+                localStorage.setItem(STORE_KEY, JSON.stringify(this.data));
+                this.renderUser(); // Update UI whenever saved
+            },
+
+            login(name, email) {
+                this.data.user = { 
+                    name: name || "User", 
+                    email: email, 
+                    balance: 2500, // Sign up bonus
+                    initials: (name || "User").substring(0,2).toUpperCase()
+                };
+                this.save();
+                showToast(`Welcome back, ${this.data.user.name}!`);
+                navigateTo('home');
+            },
+
+            logout() {
+                this.data.user = null;
+                this.save();
+                navigateTo('landing');
+                showToast('Logged out successfully');
+            },
+
+            addBalance(amount) {
+                if(!this.data.user) return;
+                this.data.user.balance += amount;
+                this.save();
+                showToast(`₹${amount} added to wallet`);
+            },
+
+            deductBalance(amount) {
+                if(!this.data.user) return false;
+                if(this.data.user.balance < amount) {
+                    showToast('Insufficient balance!', 'error');
+                    return false;
+                }
+                this.data.user.balance -= amount;
+                this.save();
+                return true;
+            },
+
+            addHistory(item) {
+                this.data.history.unshift(item);
+                this.save();
+                this.renderHistory();
+            },
+
+            renderUser() {
+                if(!this.data.user) return;
+                const u = this.data.user;
+                // Update all name/balance instances
+                document.getElementById('header-name').textContent = u.name.split(' ')[0];
+                document.getElementById('header-avatar').textContent = u.initials;
+                document.getElementById('profile-avatar').textContent = u.initials;
+                document.getElementById('profile-name').textContent = u.name;
+                document.getElementById('profile-email').textContent = u.email;
+                
+                const balFmt = `₹${u.balance.toLocaleString()}`;
+                document.getElementById('header-balance').textContent = balFmt;
+                document.getElementById('profile-balance').textContent = balFmt;
+                document.getElementById('dash-net-worth').textContent = `₹${(u.balance * 154).toLocaleString()}`; // Fake net worth multiplier
+                document.getElementById('profile-stats-consults').textContent = this.data.history.filter(h => h.app === 'System').length;
+            },
+
+            renderHistory() {
+                const list = document.getElementById('history-list');
+                if(this.data.history.length === 0) {
+                    list.innerHTML = '<div class="p-6 text-center text-slate-400 text-sm">No transactions yet</div>';
+                    return;
+                }
+                list.innerHTML = this.data.history.map(item => {
+                    // Logic for Color: Green for Credit, Red for Debit
+                    const isCredit = item.type === 'credit';
+                    const colorClass = isCredit ? 'text-green-600' : 'text-red-600';
+                    const sign = isCredit ? '+' : '-';
+                    
+                    // Logic for App Icon Color (simple hash)
+                    const appColor = item.app.includes('GPay') ? 'bg-blue-100 text-blue-600' 
+                                   : item.app.includes('PhonePe') ? 'bg-purple-100 text-purple-600'
+                                   : item.app.includes('Paytm') ? 'bg-sky-100 text-sky-600'
+                                   : 'bg-slate-100 text-slate-600';
+
+                    return `
+                    <div class="p-4 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition flex justify-between items-center group">
+                        <div class="flex items-center gap-4">
+                            <div class="p-3 rounded-2xl ${appColor} group-hover:shadow-sm transition">
+                                <i data-lucide="${item.icon || 'activity'}" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-sm">${item.entity || item.name}</h4>
+                                <p class="text-xs text-slate-500 font-medium flex items-center gap-1">
+                                    ${item.date} • <span class="font-bold text-slate-400">${item.app || 'System'}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-sm ${colorClass}">${sign}₹${item.amount || item.cost}</div>
+                            <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wide">${isCredit ? 'Credit' : 'Debit'}</div>
+                        </div>
+                    </div>
+                `}).join('');
+                lucide.createIcons();
+            },
+
+            renderAdvisors() {
+                const grid = document.getElementById('advisor-grid');
+                grid.innerHTML = ADVISORS.map(adv => `
+                    <div onclick="openChat(${adv.id})" class="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 cursor-pointer group h-full flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="relative">
+                                    <img src="${adv.img}" class="w-14 h-14 rounded-2xl object-cover shadow-sm" />
+                                    <div class="absolute -bottom-1 -right-1 w-4 h-4 ${adv.online ? 'bg-green-500' : 'bg-slate-300'} border-2 border-white rounded-full"></div>
+                                </div>
+                                <div class="bg-blue-50 text-blue-700 px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1">
+                                    <i data-lucide="award" class="w-3 h-3 fill-blue-700"></i> ${adv.rating}
+                                </div>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-lg leading-tight mb-1 group-hover:text-blue-600 transition">${adv.name}</h3>
+                            <p class="text-slate-500 text-xs font-semibold uppercase tracking-wide mb-3">${adv.specialty}</p>
+                        </div>
+                        <div class="flex items-center justify-between pt-4 border-t border-slate-100 mt-2">
+                            <div>
+                                <span class="text-lg font-bold text-slate-900">₹${adv.price}</span>
+                                <span class="text-xs text-slate-400 font-medium">/session</span>
+                            </div>
+                            <button class="bg-slate-900 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-blue-600 transition shadow-lg group-hover:scale-110">
+                                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            },
+
+            async fetchNews() {
+                const grid = document.getElementById('news-grid');
+                const loader = document.getElementById('news-loader');
+                loader.classList.remove('hidden');
+                
+                try {
+                    // Using RSS2JSON for real demo data
+                    const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms');
+                    const data = await res.json();
+                    
+                    if(data.status === 'ok') {
+                        grid.innerHTML = data.items.slice(0, 6).map(item => `
+                            <a href="${item.link}" target="_blank" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 hover:shadow-md transition group flex gap-4 h-full">
+                                <div class="flex-1 flex flex-col justify-between">
+                                    <div>
+                                        <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide mb-1 block">Market Update</span>
+                                        <h3 class="text-sm font-bold text-slate-800 leading-snug line-clamp-3 group-hover:text-blue-600 transition">${item.title}</h3>
+                                    </div>
+                                    <div class="flex items-center gap-1 text-[10px] text-slate-400 mt-2 font-medium">
+                                        <i data-lucide="clock" class="w-3 h-3"></i> ${new Date(item.pubDate).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}
+                                    </div>
+                                </div>
+                                <div class="w-20 h-20 rounded-xl bg-slate-100 shrink-0 overflow-hidden">
+                                     <img src="${item.thumbnail || 'https://images.unsplash.com/photo-1611974765270-ca1258634369?w=150'}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" onerror="this.src='https://placehold.co/100x100?text=News'"/>
+                                </div>
+                            </a>
+                        `).join('');
+                        lucide.createIcons();
+                    }
+                } catch(e) {
+                    grid.innerHTML = `<div class="col-span-3 text-center text-slate-400 text-sm py-4">Unable to load live news feed.</div>`;
+                }
+                loader.classList.add('hidden');
+            },
+
+            // --- SIMULATED LIVE RATES (Gold, Silver, Sensex) ---
+            initLiveRates() {
+                // Base rates
+                let gold = 78450;
+                let silver = 92100;
+                let sensex = 80234.50;
+
+                const updateElement = (id, value, change) => {
+                    const elPrice = document.getElementById(`rate-${id}`);
+                    const elTrend = document.getElementById(`trend-${id}`);
+                    if(elPrice && elTrend) {
+                        elPrice.innerText = (id === 'sensex') ? value.toLocaleString('en-IN', {minimumFractionDigits: 2}) : '₹' + Math.floor(value).toLocaleString();
+                        const sign = change >= 0 ? '+' : '';
+                        const color = change >= 0 ? 'text-green-600' : 'text-red-500';
+                        const arrow = change >= 0 ? '▲' : '▼';
+                        elTrend.className = `text-xs font-bold mt-1 ${color}`;
+                        elTrend.innerText = `${arrow} ${sign}${change.toFixed(2)}`;
+                    }
+                };
+
+                // Simulator Loop
+                setInterval(() => {
+                    // Random fluctuation
+                    const gChange = (Math.random() - 0.45) * 50; 
+                    const sChange = (Math.random() - 0.45) * 80;
+                    const xChange = (Math.random() - 0.45) * 150;
+
+                    gold += gChange;
+                    silver += sChange;
+                    sensex += xChange;
+
+                    updateElement('gold', gold, gChange);
+                    updateElement('silver', silver, sChange);
+                    updateElement('sensex', sensex, xChange);
+
+                }, 2000); // Update every 2 seconds
+            },
+
+            initCharts() {
+                // Portfolio Chart
+                const ctx = document.getElementById('portfolioChart')?.getContext('2d');
+                if(ctx) {
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                            datasets: [{
+                                label: 'Portfolio Value',
+                                data: [12000, 12500, 12300, 13100, 12900, 13800, 14500],
+                                borderColor: '#4f46e5',
+                                backgroundColor: (context) => {
+                                    const gradient = context.chart.ctx.createLinearGradient(0, 0, 0, 200);
+                                    gradient.addColorStop(0, 'rgba(79, 70, 229, 0.2)');
+                                    gradient.addColorStop(1, 'rgba(79, 70, 229, 0)');
+                                    return gradient;
+                                },
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { x: { display: false }, y: { display: false } }
+                        }
+                    });
+                }
+            }
+        };
+
+        // --- GLOBAL ACTIONS ---
+        let currentAdvisor = null;
+        let sipChartInstance = null;
+
+        function navigateTo(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-view'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden-view');
+            window.scrollTo(0, 0);
+            
+            // Animation reset
+            document.getElementById(`view-${viewName}`).classList.remove('fade-in');
+            void document.getElementById(`view-${viewName}`).offsetWidth;
+            document.getElementById(`view-${viewName}`).classList.add('fade-in');
+        }
+
+        // Auth
+        let isLoginMode = true;
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('auth-title').innerText = isLoginMode ? 'Welcome Back' : 'Create Account';
+            document.getElementById('auth-subtitle').innerText = isLoginMode ? 'Sign in to access your portfolio' : 'Start your financial journey today';
+            document.getElementById('auth-btn-text').innerText = isLoginMode ? 'Sign In' : 'Sign Up';
+            document.getElementById('name-field').classList.toggle('hidden-view', isLoginMode);
+            
+            const toggleSpan = document.getElementById('auth-toggle-text').querySelector('span');
+            toggleSpan.innerText = isLoginMode ? 'Sign Up' : 'Sign In';
+            
+            const toggleText = document.getElementById('auth-toggle-text');
+            toggleText.innerHTML = isLoginMode ? `Don't have an account? <span class="text-blue-600 font-bold">Sign Up</span>` : `Already have an account? <span class="text-blue-600 font-bold">Sign In</span>`;
+        }
+
+        function handleAuth(e) {
+            e.preventDefault();
+            const email = document.getElementById('input-email').value;
+            const name = document.getElementById('input-name').value;
+            const pass = document.getElementById('input-password').value;
+            
+            if(pass.length < 6) return showToast('Password must be 6+ chars', 'error');
+            
+            const btn = e.target.querySelector('button');
+            const originalText = btn.innerText;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin mx-auto"></i>`;
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                if(isLoginMode) App.login("John Doe", email); // Sim login
+                else App.login(name, email);
+                btn.innerText = originalText;
+            }, 1000);
+        }
+
+        function logout() { App.logout(); }
+
+        // Chat
+        function openChat(advisorId) {
+            const bookBtn = document.getElementById('book-btn');
+            
+            if(advisorId === 'ai') {
+                currentAdvisor = { id: 'ai', name: "FinBot (AI)", img: "https://ui-avatars.com/api/?name=AI&background=0f172a&color=fff", status: "Online", online: true, price: 0 };
+                bookBtn.classList.add('hidden-view');
+            } else {
+                const adv = ADVISORS.find(a => a.id === advisorId);
+                currentAdvisor = adv;
+                bookBtn.classList.remove('hidden-view');
+            }
+
+            document.getElementById('chat-advisor-name').innerText = currentAdvisor.name;
+            document.getElementById('chat-advisor-status').innerText = currentAdvisor.online ? 'Online' : 'Offline';
+            document.getElementById('chat-advisor-img').src = currentAdvisor.img;
+            document.getElementById('call-img').src = currentAdvisor.img;
+            document.getElementById('call-name').innerText = currentAdvisor.name;
+            document.getElementById('booking-price').innerText = `₹${currentAdvisor.price}`;
+
+            const msgContainer = document.getElementById('chat-messages');
+            msgContainer.innerHTML = ''; // Clear old chat
+            
+            // Welcome message
+            const welcomeMsg = advisorId === 'ai' 
+                ? "Hello! I am FinBot. I am connected to live market data and can help you with financial advice. Ask me anything!"
+                : `Hello! I'm ${currentAdvisor.name}. How can I assist you today?`;
+                
+            addMessage(welcomeMsg, 'received');
+            
+            navigateTo('chat');
+        }
+
+        function handleChatInput(e) { if(e.key === 'Enter') sendMessage(); }
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if(!text) return;
+
+            addMessage(text, 'sent');
+            input.value = '';
+
+            // Handle AI Logic
+            if(currentAdvisor.id === 'ai') {
+                showTypingIndicator();
+                
+                try {
+                    // Pass the text to the new fetch function
+                    const responseData = await fetchGeminiResponse(text);
+                    removeTypingIndicator();
+                    
+                    // Render message with sources if available
+                    addMessage(responseData.text, 'received', responseData.sources);
+                } catch (error) {
+                    removeTypingIndicator();
+                    console.error(error);
+                    addMessage("I'm having trouble connecting to the live market data. Please try again.", 'received');
+                }
+            } else {
+                // Human Advisor Simulation
+                setTimeout(() => {
+                    let reply = "I can definitely help with that. Could you provide more details?";
+                    if(text.toLowerCase().includes('tax')) reply = "For tax saving, have you considered ELSS funds under Section 80C?";
+                    if(text.toLowerCase().includes('invest')) reply = "The market is volatile. A systematic investment plan (SIP) is recommended.";
+                    addMessage(reply, 'received');
+                }, 1500);
+            }
+        }
+
+        // --- SIMULATED AI LOGIC (No API Key Required) ---
+        async function fetchGeminiResponse(userPrompt) {
+            // 1. Simulate "Thinking" Delay (1.5 seconds)
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            const input = userPrompt.toLowerCase();
+            let text = "";
+            let sources = [];
+
+            // --- HELPER: Get Data from Dashboard ---
+            const getPrice = (id) => {
+                const el = document.getElementById(`rate-${id}`);
+                return el ? el.innerText : "unavailable";
+            };
+            const userBalance = App.data.user ? `₹${App.data.user.balance.toLocaleString()}` : "0";
+
+            // --- LOGIC: Keyword Matching ---
+            
+            // 1. GREETINGS
+            if (input.match(/\b(hi|hello|hey|start|help|hii)\b/)) {
+                text = "Hello! I am **FinBot**, your virtual financial assistant. \n\nI can help you with:\n* 📈 **Live Gold/Silver/Sensex**\n* 💰 **Tax Calculations**\n* 🏦 **SIP Planning**\n* 💳 **Wallet Balance**\n\nWhat would you like to know?";
+            }
+            
+            // 2. SMALL TALK
+            else if (input.match(/(how are you|how r u)/)) {
+                text = "I'm functioning perfectly, thank you! 🚀 Ready to analyze the markets for you. How can I help you today?";
+            }
+            else if (input.match(/(what are you doing|what r u doing)/)) {
+                text = "I am currently monitoring real-time gold and sensex prices for you. 🧐";
+            }
+            else if (input.match(/(who are you|what is your name)/)) {
+                text = "I am **FinBot**, your personal financial assistant. I run entirely on local logic to keep your data safe!";
+            }
+            else if (input.match(/(good morning|good afternoon|good evening)/)) {
+                 text = "Good day! ☀️ The markets are always moving. Shall we check your portfolio?";
+            }
+
+            // 3. MARKET QUERIES (Updated for Gold/Silver/Sensex)
+            else if (input.includes("gold") || input.includes("soona")) {
+                const price = getPrice('gold');
+                text = `**Gold (10g)** is currently trading at **${price}**. \n\nTechnical Analysis:\n* **Trend:** Bullish due to global uncertainty.\n* **RSI:** 62 (Overbought territory)\n* **Advice:** Good hedge against inflation.`;
+            }
+            else if (input.includes("silver") || input.includes("chandi")) {
+                const price = getPrice('silver');
+                text = `**Silver (1kg)** is trading at **${price}**. Industrial demand is picking up, showing strong support levels.`;
+            }
+            else if (input.includes("sensex") || input.includes("market") || input.includes("bse")) {
+                const price = getPrice('sensex');
+                text = `**BSE SENSEX** is currently at **${price}**. \n\nMarket Sentiment is **Positive**. Banking and Auto sectors are leading the rally today.`;
+            }
+
+            // 4. TAX QUERIES
+            else if (input.includes("tax")) {
+                text = "Based on the **FY 2024-25 New Regime**:\n\n* **Up to ₹3 Lakh:** Nil tax.\n* **₹3L - ₹7L:** 5% tax.\n* **Standard Deduction:** Increased to ₹75,000.\n\nWould you like me to open the **Tax Estimator** tool for you?";
+                sources = [{ title: "Income Tax India", uri: "https://www.incometax.gov.in" }];
+            }
+
+            // 5. SIP & INVESTMENT
+            else if (input.includes("sip") || input.includes("invest")) {
+                text = "Systematic Investment Plans (SIPs) are great for wealth creation. \n\n**Power of Compounding:**\nIf you invest **₹5,000/month** for **10 years** at **12%**, you will have approx **₹11.6 Lakhs**.\n\nCheck the **SIP Calculator** on your dashboard to visualize this.";
+                sources = [{ title: "AMFI India", uri: "https://www.amfiindia.com/" }];
+            }
+
+            // 6. USER SPECIFIC (Balance)
+            else if (input.includes("balance") || input.includes("money") || input.includes("wallet")) {
+                text = `Your current wallet balance is **${userBalance}**. \n\nYou can use this for booking consultations with our Teaching Experts.`;
+            }
+            
+            // 7. EXPERT RECOMMENDATIONS (Updated for new Experts)
+            else if (input.includes("loan") || input.includes("credit")) {
+                text = "For loan assistance, I recommend connecting with **Rohan Das**, our credit specialist. Would you like to view his profile?";
+            }
+            else if (input.includes("insurance") || input.includes("policy")) {
+                text = "Insurance planning is crucial. **Sneha Gupta** is our top expert in this field. You can book a session with her.";
+            }
+
+            // 8. ADVICE / GENERAL
+            else if (input.includes("stock") || input.includes("share")) {
+                text = "For stock market learning, I recommend consulting **Priya Sharma**, our top-rated Trading Mentor.";
+            }
+            
+            // 9. FALLBACK
+            else {
+                text = "I'm not sure about that specific query yet. \n\nHowever, I can connect you with a **Certified Financial Advisor** for a detailed consultation, or you can check the **Market Updates** section at the bottom.";
+            }
+
+            return { text, sources };
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const html = `
+                <div id="typing-indicator" class="flex justify-start fade-in">
+                    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm flex gap-1 items-center h-[46px]">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>`;
+            container.insertAdjacentHTML('beforeend', html);
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typing-indicator');
+            if(el) el.remove();
+        }
+
+        function addMessage(text, type, sources = []) {
+            const container = document.getElementById('chat-messages');
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            // Format using Markdown parser
+            const htmlContent = typeof marked !== 'undefined' ? marked.parse(text) : text;
+
+            // Build Source HTML if sources exist
+            let sourcesHtml = '';
+            if (sources && sources.length > 0) {
+                const uniqueSources = [...new Map(sources.map(item => [item['title'], item])).values()].slice(0, 3);
+                sourcesHtml = `
+                    <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+                        ${uniqueSources.map(s => `
+                            <a href="${s.uri}" target="_blank" class="text-[10px] bg-slate-50 text-slate-500 px-2 py-1 rounded border border-slate-200 hover:bg-blue-50 hover:text-blue-600 transition flex items-center gap-1">
+                                <i data-lucide="link" class="w-2 h-2"></i> ${s.title.substring(0, 15)}...
+                            </a>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            const html = type === 'sent' 
+                ? `
+                <div class="flex justify-end fade-in">
+                    <div class="max-w-[85%]">
+                        <div class="bg-slate-900 text-white rounded-2xl rounded-tr-none px-4 py-3 shadow-md text-sm font-medium prose prose-invert">
+                            ${htmlContent}
+                        </div>
+                        <span class="text-[10px] text-slate-400 block text-right mt-1 font-semibold">${time}</span>
+                    </div>
+                </div>`
+                : `
+                <div class="flex justify-start fade-in">
+                    <div class="max-w-[90%]">
+                        <div class="bg-white border border-slate-200 text-slate-700 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm text-sm font-medium leading-relaxed prose">
+                            ${htmlContent}
+                            ${sourcesHtml}
+                        </div>
+                        <span class="text-[10px] text-slate-400 block text-left mt-1 font-semibold">${time}</span>
+                    </div>
+                </div>`;
+            
+            container.insertAdjacentHTML('beforeend', html);
+            // Re-render icons for new source links
+            lucide.createIcons();
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+
+        // Booking
+        function toggleBookingModal(show) {
+            document.getElementById('booking-modal').classList.toggle('hidden-view', !show);
+        }
+
+        function confirmBooking() {
+            if(!App.deductBalance(currentAdvisor.price)) return;
+            
+            toggleBookingModal(false);
+            App.addHistory({
+                name: `Consultation: ${currentAdvisor.name}`,
+                date: new Date().toLocaleDateString(),
+                type: "debit",
+                cost: currentAdvisor.price, // Fallback for old renderer logic
+                amount: currentAdvisor.price,
+                app: "System",
+                entity: "Consultation Fee",
+                icon: 'video'
+            });
+            
+            addMessage(`✅ Appointment booked for ${new Date().toLocaleDateString()} at 10:00 AM.`, 'received');
+            showToast('Booking Confirmed!');
+        }
+
+        // Fake Call
+        function startFakeCall() {
+            document.getElementById('call-overlay').classList.remove('hidden-view');
+            setTimeout(() => { 
+                // Auto end after 10s if user doesn't
+            }, 10000);
+        }
+        function endFakeCall() { document.getElementById('call-overlay').classList.add('hidden-view'); }
+
+        // Tools
+        function calculateTax() {
+            const income = parseFloat(document.getElementById('tax-input').value);
+            if(!income) return showToast('Please enter income', 'error');
+            
+            let tax = 0;
+            const taxable = Math.max(0, income - 75000); // Standard Deduction
+            
+            if (taxable > 300000) {
+                 if (taxable <= 700000) tax = (taxable - 300000) * 0.05;
+                else if (taxable <= 1000000) tax = 20000 + (taxable - 700000) * 0.10;
+                else if (taxable <= 1200000) tax = 50000 + (taxable - 1000000) * 0.15;
+                else if (taxable <= 1500000) tax = 80000 + (taxable - 1200000) * 0.20;
+                else tax = 140000 + (taxable - 1500000) * 0.30;
+            }
+            if(income <= 700000) tax = 0; // Rebate
+            
+            const cess = tax * 0.04;
+            const total = Math.floor(tax + cess);
+
+            const resultDiv = document.getElementById('tax-result');
+            resultDiv.classList.remove('hidden');
+            document.getElementById('tax-amount').innerText = '₹' + total.toLocaleString();
+        }
+
+        function calculateSIP() {
+            const p = parseFloat(document.getElementById('sip-amount').value);
+            const years = parseFloat(document.getElementById('sip-years').value);
+            const rate = parseFloat(document.getElementById('sip-rate').value);
+            
+            if(!p || !years || !rate) return;
+
+            const n = years * 12;
+            const i = rate / 12 / 100;
+            
+            const fv = p * ((Math.pow(1 + i, n) - 1) / i) * (1 + i);
+            const invested = p * n;
+            const profit = fv - invested;
+
+            // Update Text
+            document.getElementById('sip-text-result').classList.remove('hidden');
+            document.getElementById('sip-total').innerText = '₹' + Math.floor(fv).toLocaleString();
+            document.getElementById('sip-gain').innerText = '+₹' + Math.floor(profit).toLocaleString();
+
+            // Render Chart
+            const ctx = document.getElementById('sipChart').getContext('2d');
+            if(sipChartInstance) sipChartInstance.destroy();
+            
+            sipChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Invested', 'Profit'],
+                    datasets: [{
+                        data: [invested, profit],
+                        backgroundColor: ['#e2e8f0', '#16a34a'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    cutout: '70%',
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // Profile
+        function enableEditProfile() {
+            document.getElementById('edit-profile-form').classList.remove('hidden-view');
+            document.getElementById('edit-name').value = App.data.user.name;
+            document.getElementById('edit-email').value = App.data.user.email;
+        }
+
+        function saveProfile() {
+            const n = document.getElementById('edit-name').value;
+            const e = document.getElementById('edit-email').value;
+            if(n && e) {
+                App.data.user.name = n;
+                App.data.user.email = e;
+                App.save();
+                document.getElementById('edit-profile-form').classList.add('hidden-view');
+                showToast('Profile Updated');
+            }
+        }
+
+        function addMoney() {
+            App.addBalance(500); // Demo logic
+        }
+
+        // Utils
+        function showToast(msg, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast`;
+            if(type === 'error') toast.style.borderLeftColor = '#ef4444';
+            
+            toast.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="text-${type === 'error' ? 'red' : 'blue'}-600">
+                        <i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-bold text-slate-800 text-sm">${msg}</span>
+                </div>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideInRight 0.3s reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            App.init();
+        });
+    </script>
+</body>
+</html>
